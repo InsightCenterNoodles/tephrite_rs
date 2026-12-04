@@ -5,6 +5,7 @@ use std::hash::{Hash, Hasher};
 use bevy::log::debug;
 
 pub(crate) mod app;
+mod gltf;
 pub mod logic_process;
 pub mod render_process;
 pub mod shared_buffer;
