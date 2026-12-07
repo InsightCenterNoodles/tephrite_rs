@@ -66,6 +66,13 @@ fn write_replication_frame(world: &mut World) {
         return;
     };
 
+    #[cfg(feature = "profiling")]
+    let serialize = bevy::log::info_span!(
+        "tephrite.replication.serialize",
+        generation = dest.generation()
+    )
+    .entered();
+
     let mut tracked = world
         .remove_resource::<TrackedEntities>()
         .unwrap_or_default();
@@ -130,6 +137,8 @@ fn write_replication_frame(world: &mut World) {
 
     unsafe { ServerInstruction::EFrame(EndFrame).write_fast(&mut dest) };
     world.insert_resource(tracked);
+    #[cfg(feature = "profiling")]
+    drop(serialize);
     commit_frame(world, dest);
 }
 

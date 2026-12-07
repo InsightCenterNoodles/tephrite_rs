@@ -211,6 +211,37 @@ VRPN is optional:
 
 Use `cargo test -- --test-threads=1` to avoid some tests deadlocking.
 
+## Profiling
+
+Run the profiling launcher from the repository root. It builds the `mesh`
+example in release mode with `profiling` enabled and creates a fresh temporary
+directory for the capture. Pass an example name to run a different workload.
+Arguments after `--` are forwarded to the example.
+
+```sh
+./scripts/profile.sh
+./scripts/profile.sh many_spheres_instanced
+```
+
+To finish a multiprocess capture, select **Quit** in the [Tephrite control page](http://localhost:8081)
+on the machine running the logic process. For `TEPH_DISABLE` runs, close the
+window. After a successful exit, the script merges the per-process files and
+prints the path to `trace.json`. It keeps the raw traces in the same directory.
+
+Open the merged JSON file in the [Perfetto UI](https://ui.perfetto.dev/). Each
+process has its own track. Match the `generation` field across transcript
+serialization, render-rank apply, and the logic process's wait for
+acknowledgements. The logic update span includes replication. A transcript
+acknowledgement marks the end of apply, before GPU work and presentation.
+Bevy's CPU spans provide detail inside ECS schedules and render stages.
+
+The default build compiles out Tephrite's instrumentation and capture setup.
+To capture an app directly, build it with `profiling` and set `TEPH_TRACE_DIR`
+to a fresh directory. With `profiling` enabled, leaving `TEPH_TRACE_DIR` unset
+skips file capture.
+If you override logging with `RUST_LOG`, keep `info` spans enabled for the
+Tephrite and Bevy modules you want to capture.
+
 ## License
 
 MIT. See `LICENSE`.

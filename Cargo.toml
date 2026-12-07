@@ -3,6 +3,9 @@ name = "tephrite_rs"
 version = "0.2.0"
 edition = "2024"
 
+[features]
+profiling = ["bevy/debug", "bevy/trace", "dep:tracing-chrome"]
+
 [dependencies]
 dirs = "6"
 bitflags = "2"
@@ -22,6 +25,7 @@ httparse = "1.10"
 bytes = "1.12"
 anyhow = "*"
 uuid = { version = "*", features = ["v7"] }
+tracing-chrome = { version = "0.7", optional = true }
 
 # Enable a small amount of optimization in the dev profile.
 [profile.dev]

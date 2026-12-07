@@ -337,6 +337,11 @@ pub struct PartialWriteState {
 }
 
 impl PartialWriteState {
+    #[cfg(feature = "profiling")]
+    pub(crate) fn generation(&self) -> u64 {
+        self.gen_next
+    }
+
     #[inline(always)]
     pub fn slice(&mut self) -> &mut [u8] {
         unsafe { core::slice::from_raw_parts_mut(self.ptr, self.size) }
@@ -435,10 +440,19 @@ impl Consumer {
 
         let buf_size = self.control_block().buf_size as usize;
 
+        #[cfg(feature = "profiling")]
+        let apply = bevy::log::info_span!(
+            "tephrite.replication.apply",
+            rank = self.id,
+            generation = gen_id,
+        )
+        .entered();
         // Safety: We have already ensured that the ptr is pointing to a buffer of _at least_ this size.
         f(gen_id, slot, unsafe {
             core::slice::from_raw_parts(ptr, buf_size)
         });
+        #[cfg(feature = "profiling")]
+        drop(apply);
 
         self.ack(gen_id);
 
@@ -447,6 +461,13 @@ impl Consumer {
 
     /// Block (spin/backoff) until a new generation is published, then return (gen, slot, ptr).
     fn wait_for_next(&mut self) -> RunResult<(u64, u32, *const u8)> {
+        #[cfg(feature = "profiling")]
+        let _wait = bevy::log::info_span!(
+            "tephrite.replication.wait_for_publish",
+            rank = self.id,
+            after_generation = self.last_seen,
+        )
+        .entered();
         let mut spins = 0u32;
         loop {
             // We spin a lot so eventually we should see this
@@ -513,6 +534,13 @@ fn adaptive_pause(spins: &mut u32) {
 #[inline]
 #[must_use]
 fn wait_until_min_acked(cb: &ControlBlock, target: u64) -> RunResult<()> {
+    #[cfg(feature = "profiling")]
+    let _wait = bevy::log::info_span!(
+        "tephrite.replication.wait_for_acks",
+        generation = target,
+        consumers = cb.num_consumers,
+    )
+    .entered();
     let n = cb.num_consumers as usize;
     let mut spins = 0u32;
     loop {

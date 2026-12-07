@@ -5,6 +5,8 @@ pub(crate) mod http;
 pub mod input;
 pub mod material;
 pub mod multiprocess;
+#[cfg(feature = "profiling")]
+mod profiling;
 pub mod remote_control;
 mod render;
 pub mod replication;
@@ -274,11 +276,13 @@ pub fn run<T: TephriteApp>(user_plugin: T) -> bevy::app::AppExit {
     if std::env::var("TEPH_DISABLE").is_ok() {
         let mut app = App::new();
 
-        // Yes this is bad, and no I don't care.
-        app.add_plugins(DefaultPlugins.set(AssetPlugin {
+        let plugins = DefaultPlugins.set(AssetPlugin {
             unapproved_path_mode: bevy::asset::UnapprovedPathMode::Allow,
             ..Default::default()
-        }));
+        });
+        #[cfg(feature = "profiling")]
+        let plugins = plugins.set(profiling::with_capture(bevy::log::LogPlugin::default()));
+        app.add_plugins(plugins);
         app.add_plugins(user_plugin);
         app.add_plugins(T::non_tephrite_plugin());
         apply_tephrite_config::<T>(&mut app, true);
@@ -347,7 +351,11 @@ fn prepare_app_for_manual_runner(app: &mut App) {
 fn loop_runner(app: &mut App, wait: Option<Duration>) -> Result<Option<Duration>, AppExit> {
     let start_time = std::time::Instant::now();
 
+    #[cfg(feature = "profiling")]
+    let update = bevy::log::info_span!("tephrite.logic.update").entered();
     app.update();
+    #[cfg(feature = "profiling")]
+    drop(update);
 
     if let Some(exit) = app.should_exit() {
         return Err(exit);

@@ -12,17 +12,21 @@ pub(crate) fn make_common_app() -> App {
     // build bevy application
     let mut app = App::new();
 
+    let log = LogPlugin {
+        filter: "info,bevy_render=off".into(),
+        level: if std::env::var("TEPH_DEBUG").is_ok() {
+            bevy::log::Level::DEBUG
+        } else {
+            bevy::log::Level::INFO
+        },
+        ..Default::default()
+    };
+    #[cfg(feature = "profiling")]
+    let log = crate::profiling::with_capture(log);
+
     app.add_plugins((
         PanicHandlerPlugin,
-        LogPlugin {
-            filter: "info,bevy_render=off".into(),
-            level: if std::env::var("TEPH_DEBUG").is_ok() {
-                bevy::log::Level::DEBUG
-            } else {
-                bevy::log::Level::INFO
-            },
-            ..Default::default()
-        },
+        log,
         bevy::diagnostic::FrameCountPlugin,
         TaskPoolPlugin::default(),
     ));

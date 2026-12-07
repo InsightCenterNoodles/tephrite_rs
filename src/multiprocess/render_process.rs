@@ -60,16 +60,20 @@ pub(crate) fn run<T: crate::TephriteApp>() -> AppExit {
 
     let window_mode = format!("{:?}", window.mode);
 
+    let log = LogPlugin {
+        level: Level::ERROR,
+        ..Default::default()
+    };
+    #[cfg(feature = "profiling")]
+    let log = crate::profiling::with_capture(log);
+
     app.add_plugins(
         DefaultPlugins
             .set(WindowPlugin {
                 primary_window: Some(window),
                 ..Default::default()
             })
-            .set(LogPlugin {
-                level: Level::ERROR,
-                ..Default::default()
-            })
+            .set(log)
             .set(AssetPlugin {
                 unapproved_path_mode: bevy::asset::UnapprovedPathMode::Allow,
                 ..default()

@@ -58,6 +58,13 @@ pub struct TranscriptWriteStateResource {
     pos: usize,
 }
 
+#[cfg(feature = "profiling")]
+impl TranscriptWriteStateResource {
+    pub(crate) fn generation(&self) -> u64 {
+        self.state.generation()
+    }
+}
+
 impl ByteSink for TranscriptWriteStateResource {
     #[inline(always)]
     fn put_bytes(&mut self, src: &[u8]) {
