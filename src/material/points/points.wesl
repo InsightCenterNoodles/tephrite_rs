@@ -1,29 +1,25 @@
-#import bevy_pbr::mesh_view_bindings::view
-#import bevy_pbr::mesh_bindings::mesh
-#import bevy_pbr::mesh_functions::get_world_from_local
+import bevy_pbr::render::{mesh_functions::get_world_from_local, mesh_view_bindings::view};
 
 struct PointMaterial {
     point_size: f32,
     color: vec4<f32>,
 };
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(0)
+@group(constants::MATERIAL_BIND_GROUP) @binding(0)
 var<uniform> material: PointMaterial;
 
 struct Vertex {
     @builtin(instance_index) instance_index: u32,
     @location(0) position: vec3<f32>,
     @location(1) uv: vec2<f32>,
-#ifdef VERTEX_COLORS
+    @if(TEPHRITE_POINTS_VERTEX_COLORS)
     @location(2) color: vec4<f32>,
-#endif
 };
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
-#ifdef VERTEX_COLORS
+    @if(TEPHRITE_POINTS_VERTEX_COLORS)
     @location(0) color: vec4<f32>,
-#endif
 };
 
 @vertex
@@ -41,17 +37,15 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     var view_position = view.view_from_world * center_world;
     view_position = vec4<f32>(view_position.xy + delta, view_position.zw);
     out.clip_position = view.clip_from_view * view_position;
-#ifdef VERTEX_COLORS
+    @if(TEPHRITE_POINTS_VERTEX_COLORS)
     out.color = vertex.color;
-#endif
     return out;
 }
 
 @fragment
 fn fragment(input: VertexOutput) -> @location(0) vec4<f32> {
-#ifdef VERTEX_COLORS
+    @if(TEPHRITE_POINTS_VERTEX_COLORS)
     return material.color * input.color;
-#else
+    @else
     return material.color;
-#endif
 }

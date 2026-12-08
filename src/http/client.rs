@@ -1,6 +1,6 @@
 use std::{io::Read, net::TcpStream, str::FromStr};
 
-use anyhow::{Context, bail};
+use bevy::ecs::{bail, ensure};
 use bevy::prelude::*;
 use thiserror::Error;
 
@@ -13,7 +13,7 @@ pub(crate) struct HTTPClient {
 }
 
 impl HTTPClient {
-    pub(crate) fn new(stream: TcpStream) -> anyhow::Result<Self> {
+    pub(crate) fn new(stream: TcpStream) -> Result<Self> {
         stream.set_nonblocking(true)?;
         Ok(Self {
             stream,
@@ -57,11 +57,7 @@ pub(crate) fn http_client_service_system(world: &mut World) {
     });
 }
 
-fn service(
-    client: &mut HTTPClient,
-    resources: &HTTPResources,
-    world: &mut World,
-) -> anyhow::Result<bool> {
+fn service(client: &mut HTTPClient, resources: &HTTPResources, world: &mut World) -> Result<bool> {
     client.state = match &mut client.state {
         ClientState::RequestAssemblePartial(x) => {
             handle_preamble(&mut client.stream, std::mem::take(x))?
@@ -101,10 +97,7 @@ enum ClientState {
     Closed,
 }
 
-fn handle_preamble(
-    stream: &mut TcpStream,
-    partial: RequestAssemblePartial,
-) -> anyhow::Result<ClientState> {
+fn handle_preamble(stream: &mut TcpStream, partial: RequestAssemblePartial) -> Result<ClientState> {
     let RequestAssemblePartial(mut buffer, mut read_bytes) = partial;
 
     let n = match stream.read(&mut buffer[read_bytes..]) {
@@ -174,9 +167,9 @@ fn handle_preamble(
 
 const MAX_BUFFER_SIZE: usize = 1_000_000;
 
-fn grow_buffer(buffer: &mut Vec<u8>, new_size: usize) -> anyhow::Result<()> {
-    anyhow::ensure!(new_size >= buffer.len(), "attempting to shrink data buffer");
-    anyhow::ensure!(new_size <= MAX_BUFFER_SIZE, "buffer size limit reached");
+fn grow_buffer(buffer: &mut Vec<u8>, new_size: usize) -> Result<()> {
+    ensure!(new_size >= buffer.len(), "attempting to shrink data buffer");
+    ensure!(new_size <= MAX_BUFFER_SIZE, "buffer size limit reached");
 
     buffer.resize(new_size, 0);
 
@@ -186,7 +179,7 @@ fn grow_buffer(buffer: &mut Vec<u8>, new_size: usize) -> anyhow::Result<()> {
 fn handle_assembled(
     stream: &mut TcpStream,
     assembled: RequestHeaderAssembled,
-) -> anyhow::Result<ClientState> {
+) -> Result<ClientState> {
     let RequestHeaderAssembled {
         method,
         path,
@@ -247,7 +240,7 @@ fn handle_ready_request(
     resources: &HTTPResources,
     world: &mut World,
     request: &mut http::Request<bytes::Bytes>,
-) -> anyhow::Result<ClientState> {
+) -> Result<ClientState> {
     let response = handle_request(request, resources, world).unwrap_or_else(error_to_response);
 
     write_response(response, stream)?;
@@ -257,7 +250,7 @@ fn handle_ready_request(
     Ok(ClientState::Closed)
 }
 
-fn extract_method(text: Option<&str>) -> anyhow::Result<http::Method> {
+fn extract_method(text: Option<&str>) -> Result<http::Method> {
     let Some(text) = text else {
         bail!("Missing method");
     };

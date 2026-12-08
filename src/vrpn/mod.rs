@@ -108,7 +108,7 @@ struct VRPNLinkConnected {
 /// Spawns one client thread per endpoint and associates a shared state reader
 /// with the entity via `VRPNLinkConnected`.
 fn check_for_new_vrpn(
-    trigger: On<Add, VRPNObject>,
+    trigger: On<Add<VRPNObject>>,
     mut commands: Commands,
     query: Query<&VRPNObject, Without<VRPNLinkConnected>>,
     mut res: ResMut<VRPNResource>,

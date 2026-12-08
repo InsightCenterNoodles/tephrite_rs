@@ -147,7 +147,7 @@ impl Plugin for InteractorPlugin {
     }
 }
 
-fn on_joy_removal(trigger: On<Remove, Interactor>, all_activated: Query<&mut CanActivate>) {
+fn on_joy_removal(trigger: On<Remove<Interactor>>, all_activated: Query<&mut CanActivate>) {
     let e = trigger.entity;
 
     for mut joy in all_activated {
@@ -328,7 +328,6 @@ fn action_for_button(interactor: &Interactor, button: InputButton) -> Option<Int
 
 #[cfg(test)]
 mod tests {
-    use bevy::math::bounding::Aabb3d;
 
     use super::*;
 

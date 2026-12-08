@@ -220,7 +220,7 @@ Arguments after `--` are forwarded to the example.
 
 ```sh
 ./scripts/profile.sh
-./scripts/profile.sh many_spheres_instanced
+./scripts/profile.sh many_spheres
 ```
 
 To finish a multiprocess capture, select **Quit** in the [Tephrite control page](http://localhost:8081)

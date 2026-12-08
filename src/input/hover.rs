@@ -5,7 +5,7 @@
 //! [`IsHovered`] based on the current interactor position and
 //! [`InteractionBounds`].
 
-use bevy::{ecs::entity::EntityHashSet, math::bounding::Aabb3d, prelude::*, utils::Parallel};
+use bevy::{ecs::entity::EntityHashSet, prelude::*, utils::Parallel};
 
 use crate::input::{InteractionBounds, Interactor, map_point};
 
@@ -37,7 +37,7 @@ impl Plugin for HoverPlugin {
 
 // this is SUPER RARE
 fn on_joy_removal(
-    _trigger: On<Remove, Interactor>,
+    _trigger: On<Remove<Interactor>>,
     all: Query<Entity, With<IsHovered>>,
     mut commands: Commands,
 ) {

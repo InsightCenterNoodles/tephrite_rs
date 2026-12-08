@@ -355,6 +355,7 @@ fn ssao_resource_watch(
         commands.entity(cam).insert(ScreenSpaceAmbientOcclusion {
             quality_level: ssao.quality_level,
             constant_object_thickness: ssao.constant_object_thickness,
+            radius: ssao.radius,
         });
     }
 

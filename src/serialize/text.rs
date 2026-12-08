@@ -58,44 +58,17 @@ impl FastWrite for FontSource {
                 1u8.write_fast(w);
                 smol_str.as_str().write_fast(w);
             },
-            FontSource::Serif => unsafe {
+            FontSource::Families(smol_str) => unsafe {
                 2u8.write_fast(w);
+                smol_str.as_str().write_fast(w);
             },
-            FontSource::SansSerif => unsafe {
+            FontSource::List(sources) => unsafe {
                 3u8.write_fast(w);
+                write_vec(w, sources);
             },
-            FontSource::Cursive => unsafe {
+            FontSource::Generic(generic_font_family) => unsafe {
                 4u8.write_fast(w);
-            },
-            FontSource::Fantasy => unsafe {
-                5u8.write_fast(w);
-            },
-            FontSource::Monospace => unsafe {
-                6u8.write_fast(w);
-            },
-            FontSource::SystemUi => unsafe {
-                7u8.write_fast(w);
-            },
-            FontSource::UiSerif => unsafe {
-                8u8.write_fast(w);
-            },
-            FontSource::UiSansSerif => unsafe {
-                9u8.write_fast(w);
-            },
-            FontSource::UiMonospace => unsafe {
-                10u8.write_fast(w);
-            },
-            FontSource::UiRounded => unsafe {
-                11u8.write_fast(w);
-            },
-            FontSource::Emoji => unsafe {
-                12u8.write_fast(w);
-            },
-            FontSource::Math => unsafe {
-                13u8.write_fast(w);
-            },
-            FontSource::FangSong => unsafe {
-                14u8.write_fast(w);
+                generic_font_family.write_fast(w);
             },
         }
     }
@@ -109,19 +82,9 @@ impl FastRead for FontSource {
         match unsafe { u8::read_fast(&mut (), r) } {
             0 => unsafe { FontSource::Handle(Handle::read_fast(c, r)) },
             1 => unsafe { FontSource::Family(String::read_fast(&mut (), r).into()) },
-            2 => FontSource::Serif,
-            3 => FontSource::SansSerif,
-            4 => FontSource::Cursive,
-            5 => FontSource::Fantasy,
-            6 => FontSource::Monospace,
-            7 => FontSource::SystemUi,
-            8 => FontSource::UiSerif,
-            9 => FontSource::UiSansSerif,
-            10 => FontSource::UiMonospace,
-            11 => FontSource::UiRounded,
-            12 => FontSource::Emoji,
-            13 => FontSource::Math,
-            14 => FontSource::FangSong,
+            2 => unsafe { FontSource::Families(String::read_fast(&mut (), r).into()) },
+            3 => unsafe { FontSource::List(read_vec(c, r)) },
+            4 => unsafe { FontSource::Generic(GenericFontFamily::read_fast(&mut (), r)) },
             _ => panic!("unknown font source type. this should not happen."),
         }
     }
@@ -132,6 +95,7 @@ impl_fast_newtype!(FontWidth);
 impl_fast_raw_item!(FontSmoothing);
 impl_fast_raw_item!(FontStyle);
 impl_fast_raw_item!(FontSize);
+impl_fast_raw_item!(GenericFontFamily);
 
 impl crate::serialize::fast_ser::FastWrite for TextFont {
     #[inline(always)]
@@ -216,5 +180,27 @@ mod tests {
         let handle = Font::remap_to_local_or_reserve(AssetId::default(), &mut assets);
 
         assert_eq!(handle.id(), Handle::<Font>::default().id());
+    }
+
+    #[test]
+    fn font_source_list_roundtrip_remaps_nested_handles() {
+        let remote = Handle::<Font>::Uuid(bevy::asset::uuid::Uuid::new_v4(), Default::default());
+        let remote_id = remote.id();
+        let font = FontSource::List(vec![
+            FontSource::family("Example Sans"),
+            FontSource::List(vec![FontSource::Handle(remote.clone())]),
+            FontSource::Handle(remote),
+        ]);
+
+        test_serialization(Assets::<Font>::default(), font, |_, decoded| {
+            let local = Font::remap_to_local(remote_id).unwrap();
+            assert_ne!(local.id(), remote_id);
+            decoded
+                == FontSource::List(vec![
+                    FontSource::family("Example Sans"),
+                    FontSource::List(vec![FontSource::Handle(local.clone())]),
+                    FontSource::Handle(local),
+                ])
+        });
     }
 }

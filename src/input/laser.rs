@@ -7,14 +7,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use bevy::{
-    ecs::entity::EntityHashSet,
-    math::{
-        Dir3,
-        bounding::{Aabb3d, RayCast3d},
-    },
-    prelude::*,
-};
+use bevy::{ecs::entity::EntityHashSet, math::Dir3, prelude::*};
 
 use crate::input::{InteractionBounds, Interactor, InteractorAction, InteractorState};
 
@@ -206,7 +199,7 @@ fn attach_laser_visuals(
 }
 
 fn on_laser_pointer_removal(
-    trigger: On<Remove, LaserPointer>,
+    trigger: On<Remove<LaserPointer>>,
     visuals: Query<&LaserPointerVisual>,
     children: Query<(), With<LaserPointerVisualChild>>,
     mut commands: Commands,
@@ -596,7 +589,6 @@ fn ray_intersection_at(
 
 #[cfg(test)]
 mod tests {
-    use bevy::math::bounding::Aabb3d;
 
     use super::*;
 

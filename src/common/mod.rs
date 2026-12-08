@@ -68,13 +68,16 @@ impl Default for OffAxisProjectionSettings {
 pub struct ScreenSpaceAmbientOcclusionSettings {
     pub quality_level: ScreenSpaceAmbientOcclusionQualityLevel,
     pub constant_object_thickness: f32,
+    pub radius: f32,
 }
 
 impl Default for ScreenSpaceAmbientOcclusionSettings {
     fn default() -> Self {
+        let default = bevy::pbr::ScreenSpaceAmbientOcclusion::default();
         Self {
             quality_level: ScreenSpaceAmbientOcclusionQualityLevel::Medium,
-            constant_object_thickness: 0.25,
+            constant_object_thickness: default.constant_object_thickness,
+            radius: default.radius,
         }
     }
 }

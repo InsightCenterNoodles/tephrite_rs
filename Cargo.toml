@@ -1,6 +1,6 @@
 [package]
 name = "tephrite_rs"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [features]
@@ -9,7 +9,7 @@ profiling = ["bevy/debug", "bevy/trace", "dep:tracing-chrome"]
 [dependencies]
 dirs = "6"
 bitflags = "2"
-bevy = { version = "0.19.1", features = ["jpeg", "exr", "bevy_remote"] }
+bevy = { version = "0.20", features = ["jpeg", "exr", "bevy_remote"] }
 bytemuck = "1"
 itertools = "*"
 thiserror = "*"
@@ -19,11 +19,10 @@ serde = { version = "*", features = ["derive"] }
 toml = "0.9"
 cosmic-text = "*"
 crossbeam-queue = "*"
-bevy_rich_text3d = "0.7"
+bevy_rich_text3d = "0.8"
 http = "1.5"
 httparse = "1.10"
 bytes = "1.12"
-anyhow = "*"
 uuid = { version = "*", features = ["v7"] }
 tracing-chrome = { version = "0.7", optional = true }
 
@@ -36,7 +35,7 @@ opt-level = 1
 opt-level = 3
 
 [dev-dependencies]
-bevy = { version = "0.19.1", features = [
+bevy = { version = "0.20", features = [
     "jpeg",
     "exr",
     "bevy_remote",

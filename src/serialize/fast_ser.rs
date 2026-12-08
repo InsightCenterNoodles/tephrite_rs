@@ -28,7 +28,7 @@ pub trait FastWrite {
     unsafe fn write_fast(&self, w: &mut impl ByteSink);
 }
 
-impl<T: FastWrite> FastWrite for &T {
+impl<T: ?Sized + FastWrite> FastWrite for &T {
     unsafe fn write_fast(&self, w: &mut impl ByteSink) {
         unsafe { (*self).write_fast(w) };
     }
@@ -152,34 +152,29 @@ impl FastRead for String {
 
 // MARK: Slice + Vectors
 
-// we have to split this up because rusts specialization is still super immature, and hacks dont work
+/// Write a length-prefixed sequence using the element's serializer.
+pub(super) unsafe fn write_vec<T: FastWrite>(w: &mut impl ByteSink, values: &[T]) {
+    unsafe {
+        values.len().write_fast(w);
+        for value in values {
+            value.write_fast(w);
+        }
+    }
+}
 
-// macro_rules! slow_vec {
-//     ($T:ty) => {
-//         impl FastWrite for [$T] {
-//             #[inline(always)]
-//             unsafe fn write_fast(&self, w: &mut impl ByteSink) {
-//                 w.put_usize(self.len());
-//                 for v in **self {
-//                     unsafe { v.write_fast(w) };
-//                 }
-//             }
-//         }
-
-//         impl FastRead for Vec<$T> {
-//             type Ret = Vec<$T>;
-//             #[inline(always)]
-//             unsafe fn read_fast<'a, S: ByteSource<'a>>(r: &mut S) -> Self::Ret {
-//                 let n = unsafe { usize::read_fast(r) };
-//                 let mut v = Vec::with_capacity(n);
-//                 for _ in 0..n {
-//                     v.push(unsafe { T::read_fast(r) });
-//                 }
-//                 v
-//             }
-//         }
-//     };
-// }
+/// Read a sequence written by `write_vec`, sharing the context across elements.
+pub(super) unsafe fn read_vec<'a, T, S>(context: &mut T::Context, r: &mut S) -> Vec<T>
+where
+    T: FastRead<Ret = T>,
+    S: ByteSource<'a>,
+{
+    let len = unsafe { usize::easy_read_fast(r) };
+    let mut values = Vec::with_capacity(len);
+    for _ in 0..len {
+        values.push(unsafe { T::read_fast(context, r) });
+    }
+    values
+}
 
 macro_rules! fast_vec {
     ($T:ty) => {

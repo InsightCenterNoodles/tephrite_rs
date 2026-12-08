@@ -94,7 +94,8 @@ impl_fast_serialize!(
         width,
         perspective,
         style,
-        joints
+        joints,
+        animation_offset
     }, skip: {
     }
 );
@@ -115,12 +116,15 @@ impl FastRead for GizmoAsset {
     type Ret = Self;
     type Context = ();
 
-    unsafe fn read_fast<'a, S: ByteSource<'a>>(_: &mut Self::Context, r: &mut S) -> Self::Ret {
+    unsafe fn read_fast<'a, S: ByteSource<'a>>(
+        context: &mut Self::Context,
+        r: &mut S,
+    ) -> Self::Ret {
         let mut asset = GizmoAsset::new();
-        asset.list_positions = unsafe { read_vec(r) };
-        asset.list_colors = unsafe { read_vec(r) };
-        asset.strip_positions = unsafe { read_vec(r) };
-        asset.strip_colors = unsafe { read_vec(r) };
+        asset.list_positions = unsafe { read_vec(context, r) };
+        asset.list_colors = unsafe { read_vec(context, r) };
+        asset.strip_positions = unsafe { read_vec(context, r) };
+        asset.strip_colors = unsafe { read_vec(context, r) };
         asset
     }
 }
@@ -148,28 +152,6 @@ impl FastRead for Gizmo {
     }
 }
 
-unsafe fn write_vec<T: FastWrite>(w: &mut impl ByteSink, values: &[T]) {
-    unsafe {
-        values.len().write_fast(w);
-        for value in values {
-            value.write_fast(w);
-        }
-    }
-}
-
-unsafe fn read_vec<'a, T, S>(r: &mut S) -> Vec<T>
-where
-    T: FastRead<Ret = T, Context = ()>,
-    S: ByteSource<'a>,
-{
-    let len = unsafe { usize::easy_read_fast(r) };
-    let mut values = Vec::with_capacity(len);
-    for _ in 0..len {
-        values.push(unsafe { T::easy_read_fast(r) });
-    }
-    values
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,6 +166,7 @@ mod tests {
                 line_scale: 3.0,
             },
             joints: GizmoLineJoint::Round(6),
+            animation_offset: 1.0,
         };
 
         test_serialization((), config, |a, b| {
@@ -191,6 +174,7 @@ mod tests {
                 && a.perspective == b.perspective
                 && a.style == b.style
                 && a.joints == b.joints
+                && a.animation_offset == b.animation_offset
         });
     }
 

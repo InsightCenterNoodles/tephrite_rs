@@ -1,4 +1,4 @@
-use bevy::{math::bounding::BoundingVolume, prelude::*};
+use bevy::prelude::*;
 
 use super::InteractionBounds;
 
@@ -162,7 +162,6 @@ fn draw_bounds(asset: &mut GizmoAsset, bounds: &InteractionBounds, color: Color)
 
 #[cfg(test)]
 mod tests {
-    use bevy::math::bounding::Aabb3d;
 
     use super::*;
 

@@ -5,12 +5,7 @@
 //! required [`InteractionBounds`] component defines the hit volume in the
 //! entity's local space.
 
-use bevy::{
-    ecs::entity::EntityHashMap,
-    math::bounding::{Aabb3d, IntersectsVolume},
-    platform::collections::HashSet,
-    prelude::*,
-};
+use bevy::{ecs::entity::EntityHashMap, platform::collections::HashSet, prelude::*};
 
 use super::interactor::InputButton;
 

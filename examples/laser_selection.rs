@@ -4,7 +4,7 @@
 //! spawn several selectable shapes. Press the primary interactor button to
 //! print the currently highlighted shape.
 
-use bevy::{math::bounding::Aabb3d, prelude::*};
+use bevy::prelude::*;
 use tephrite_rs::prelude::*;
 
 struct MyPlugin;
