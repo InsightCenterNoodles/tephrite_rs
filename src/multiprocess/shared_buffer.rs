@@ -215,9 +215,7 @@ impl Producer {
 
     fn wait_until_ready(&mut self) -> RunResult<()> {
         if self.start_shutdown {
-            self.control_block_mut()
-                .shutdown
-                .store(1, std::sync::atomic::Ordering::Relaxed);
+            self.signal_shutdown();
             info!("Closing session...");
             return Err(RunResultError::Interrupt);
         }
@@ -256,6 +254,10 @@ impl Producer {
     pub fn shutdown(&mut self) {
         debug!("Sending shutdown to CB");
         self.start_shutdown = true;
+    }
+
+    pub(crate) fn signal_shutdown(&self) {
+        self.control_block().shutdown.store(1, Release);
     }
 
     /// Write into the chosen slot using `write_fn`, then publish it as the next generation

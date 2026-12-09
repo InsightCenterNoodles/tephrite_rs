@@ -37,6 +37,10 @@ impl TranscriptWriterResource {
         self.multiprocess_comm.shutdown();
     }
 
+    pub(crate) fn signal_shutdown(&self) {
+        self.multiprocess_comm.signal_shutdown();
+    }
+
     /// Start a new frame and obtain a writer for it.
     pub fn prepare(&mut self) -> RunResult<TranscriptWriteStateResource> {
         Ok(TranscriptWriteStateResource {

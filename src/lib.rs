@@ -83,7 +83,7 @@ pub trait TephriteApp: Plugin {
     /// In `TEPH_DISABLE` mode, this runs after Bevy's runner returns. The
     /// runner owns the original app, so the hook receives an empty app.
     ///
-    /// Note that this will not execute if [`TephriteApp::process_command_line`] fails.
+    /// In multiprocess mode, the logic app must enter its run loop for this hook to run.
     #[allow(unused)]
     fn on_exit(app: &mut App, result: AppExit) {}
 }
@@ -304,7 +304,11 @@ pub fn run<T: TephriteApp>(user_plugin: T) -> bevy::app::AppExit {
 
         app.add_plugins(user_plugin);
         apply_tephrite_config::<T>(&mut app, false);
-        multiprocess::logic_process::finish_setup(&mut app);
+        if let Err(error) = multiprocess::logic_process::finish_setup(&mut app) {
+            bevy::log::error!("Unable to start render processes: {error}");
+            multiprocess::logic_process::cleanup(&mut app);
+            return AppExit::error();
+        }
 
         let result = run_offscreen_mode(&mut app);
         multiprocess::logic_process::cleanup(&mut app);

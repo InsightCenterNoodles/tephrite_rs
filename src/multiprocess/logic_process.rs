@@ -1,4 +1,8 @@
-use std::process::Child;
+use std::{
+    io,
+    process::{Child, Command},
+    time::{Duration, Instant},
+};
 
 use bevy::{app::App, prelude::*};
 
@@ -62,7 +66,7 @@ struct LogicLaunchState {
     child_count: u32,
 }
 
-pub(crate) fn finish_setup(app: &mut App) {
+pub(crate) fn finish_setup(app: &mut App) -> io::Result<()> {
     let launch = app.world().resource::<LogicLaunchState>();
     let session_id = launch.session_id.clone();
     let child_count = launch.child_count;
@@ -71,40 +75,39 @@ pub(crate) fn finish_setup(app: &mut App) {
         child_count,
     ));
 
+    let current_exe = std::env::current_exe()?;
     let config = get_configuration();
     let vulkan_support_host =
         crate::multiprocess::vulkan_support::init_host(&config.vulkan_support, child_count);
-
-    let current_exe = std::env::current_exe()
-        .expect("determine current executable")
-        .to_owned();
 
     debug!("Using session id as {session_id:?}");
 
     info!("Launching {child_count} render processes");
 
-    let children: Vec<_> = (0..child_count)
-        .map(|i| {
-            let current_exe = current_exe.clone();
-            let session_clone = session_id.clone();
-
-            let mut command = std::process::Command::new(current_exe);
-            crate::multiprocess::install_ids(&mut command, &session_clone, i);
-            crate::multiprocess::vulkan_support::install_child_env(
-                &mut command,
-                &config.vulkan_support,
-                vulkan_support_host.as_ref(),
-                config.render_configuration(i).card_index,
-            );
-
-            command.spawn().expect("launching render process")
-        })
-        .collect();
-
+    // Record each child as it starts so cleanup can also handle a partial launch.
     app.insert_resource(ChildProcessResource {
-        children,
+        children: Vec::with_capacity(child_count as usize),
         vulkan_support_host,
     });
+    let mut processes = app.world_mut().resource_mut::<ChildProcessResource>();
+    for rank in 0..child_count {
+        let mut command = Command::new(&current_exe);
+        crate::multiprocess::install_ids(&mut command, &session_id, rank);
+        crate::multiprocess::vulkan_support::install_child_env(
+            &mut command,
+            &config.vulkan_support,
+            processes.vulkan_support_host.as_ref(),
+            config.render_configuration(rank).card_index,
+        );
+        let child = command.spawn().map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("launching render rank {rank}: {error}"),
+            )
+        })?;
+        processes.children.push(child);
+    }
+    Ok(())
 }
 
 #[derive(Debug, Resource)]
@@ -153,52 +156,56 @@ fn setup_tracked_head(mut commands: Commands) {
     }
 }
 
-fn destroy_child_process(mut child: Child) {
-    let now = std::time::Instant::now();
+const CHILD_SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
+const CHILD_SHUTDOWN_POLL: Duration = Duration::from_millis(10);
 
+fn shutdown_children(children: &mut [Child], grace: Duration) {
+    let deadline = Instant::now() + grace;
+    let mut running: Vec<_> = children.iter_mut().collect();
     loop {
-        let check = child.try_wait();
+        running.retain_mut(|child| !matches!(child.try_wait(), Ok(Some(_))));
+        if running.is_empty() {
+            return;
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        std::thread::sleep(remaining.min(CHILD_SHUTDOWN_POLL));
+    }
 
-        match check {
-            Ok(Some(_)) => {
-                // exited
-                return;
-            }
-            Ok(None) => {
-                // still running
-                let duration = now - std::time::Instant::now();
-
-                if duration.as_secs_f32() > 10.0 {
-                    warn!("Child process {} timeout, killing", child.id());
-                    let _ = child.kill();
-                    return;
+    // Send the kill to every remaining child before waiting for any one of them.
+    running.retain_mut(|child| {
+        warn!(
+            "Child process {} missed shutdown deadline, killing",
+            child.id()
+        );
+        match child.kill() {
+            Ok(()) => true,
+            Err(error) => {
+                // The child can exit between polling and killing it.
+                if !matches!(child.try_wait(), Ok(Some(_))) {
+                    warn!("Unable to kill child process {}: {error}", child.id());
                 }
+                false
             }
-            Err(_) => {
-                warn!("Child process {} IO error, killing", child.id());
-                // unable to wait. issue a kill and move on
-                // given that we are operating in a weird world where we cant tell if the
-                // child is alive or not, do not check the result
-                let _ = child.kill();
-
-                return;
-            }
+        }
+    });
+    for child in running {
+        if let Err(error) = child.wait() {
+            warn!("Unable to reap child process {}: {error}", child.id());
         }
     }
 }
 
-pub(crate) fn cleanup(app: &mut App) -> Option<()> {
+pub(crate) fn cleanup(app: &mut App) {
     debug!("Cleaning up");
-
-    let res = app.world_mut().remove_resource::<ChildProcessResource>()?;
-
-    for child in res.children {
-        destroy_child_process(child);
+    if let Some(writer) = app.world().get_non_send::<TranscriptWriterResource>() {
+        writer.signal_shutdown();
     }
-
-    drop(res.vulkan_support_host);
-
-    Some(())
+    if let Some(mut processes) = app.world_mut().remove_resource::<ChildProcessResource>() {
+        shutdown_children(&mut processes.children, CHILD_SHUTDOWN_GRACE);
+    }
 }
 
 pub(crate) fn on_exit(
@@ -208,4 +215,26 @@ pub(crate) fn on_exit(
 ) {
     writer.shutdown();
     exit_writer.write(AppExit::Success);
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::process::ExitStatusExt;
+
+    use super::*;
+
+    #[test]
+    fn shutdown_reaps_renderers_that_outlast_the_grace_period() {
+        let mut children = [
+            Command::new("sleep").arg("5").spawn().unwrap(),
+            Command::new("sleep").arg("5").spawn().unwrap(),
+        ];
+
+        shutdown_children(&mut children, Duration::from_millis(30));
+
+        for child in &mut children {
+            let status = child.try_wait().unwrap().expect("child should be reaped");
+            assert_eq!(status.signal(), Some(libc::SIGKILL));
+        }
+    }
 }
